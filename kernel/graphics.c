@@ -60,6 +60,15 @@ void graphics_put_string(int x, int y, const char *str, uint32_t color) {
     }
 }
 
+// Fare imlecini çiz (Basit bir ok/üçgen)
+void graphics_draw_cursor(int x, int y) {
+    for (int i = 0; i < 10; i++) {
+        for (int j = 0; j < i; j++) {
+            graphics_put_pixel(x + j, y + i, COLOR_WHITE);
+        }
+    }
+}
+
 // ARKA SAYFAYI EKRANA BAS (Double Buffering'in Kalbi)
 void graphics_swap_buffers() {
     uint32_t *fb_ptr = (uint32_t *)main_fb->address;

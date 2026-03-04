@@ -77,6 +77,16 @@ void idt_set_gate(uint8_t num, uint64_t base, uint16_t sel, uint8_t flags) {
     idt[num].zero        = 0;
 }
 
+// Mouse ISR Declaration
+void mouse_handler(void);
+
+__attribute__((interrupt))
+void mouse_isr(void* frame) {
+    mouse_handler();
+    outb(0x20, 0x20); // Master EOI
+    outb(0xA0, 0x20); // Slave EOI (IRQ12 slave üzerindedir!)
+}
+
 void pic_remap() {
     outb(0x20, 0x11);
     outb(0xA0, 0x11);
@@ -86,8 +96,13 @@ void pic_remap() {
     outb(0xA1, 0x02);
     outb(0x21, 0x01);
     outb(0xA1, 0x01);
-    outb(0x21, 0xFD); // Sadece Klavye (IRQ1 -> bit 1) açık tut
-    outb(0xA1, 0xFF);
+    
+    // Maskeler: Klavye (IRQ1) ve Fare (IRQ12) açık olsun
+    // Maskeler: Klavye (IRQ1), Slave Cascade (IRQ2) ve Fare (IRQ12) açık olsun
+    // Master: ~(0x02 | 0x04) = 0xF9
+    // Slave: ~0x10 = 0xEF (IRQ12 slave'in 4. pinidir)
+    outb(0x21, 0xF9); 
+    outb(0xA1, 0xEF);
 }
 
 void init_idt() {
@@ -107,8 +122,9 @@ void init_idt() {
     pic_remap();
     // Klavye IRQ1 -> IDT 33
     idt_set_gate(33, (uint64_t)keyboard_isr, 0x08, 0x8E);
+    // Fare IRQ12 -> IDT 44
+    idt_set_gate(44, (uint64_t)mouse_isr, 0x08, 0x8E);
 
     __asm__ volatile("lidt %0" : : "m"(idt_p));
-    // STI komutunu bir tık sonra kernel.c içinde verebiliriz, ama burada da olur
     __asm__ volatile("sti");
 }

@@ -14,6 +14,7 @@ PHDRS
 
 SECTIONS
 {
+    /* Kernel base address */
     . = 0xffffffff80000000;
 
     .limine_requests : ALIGN(0x1000) {
@@ -21,33 +22,26 @@ SECTIONS
         KEEP(*(.limine_requests_start))
         KEEP(*(.limine_requests))
         KEEP(*(.limine_requests_end))
-        . = ALIGN(0x1000); /* Segmenti tam 4KB'a tamamla */
     } :limine_requests
 
-    . = 0xffffffff80001000;
+    . = ALIGN(0x1000);
     .text : ALIGN(0x1000) {
         *(.text .text.*)
-        . = ALIGN(0x1000);
     } :text
 
-    . = 0xffffffff80002000;
+    . = ALIGN(0x1000);
     .rodata : ALIGN(0x1000) {
         *(.rodata .rodata.*)
-        BYTE(0) /* Boş kalmasın, offset bozulmasın */
-        . = ALIGN(0x1000);
     } :rodata
 
-    . = 0xffffffff80003000;
+    . = ALIGN(0x1000);
     .data : ALIGN(0x1000) {
         *(.data .data.*)
-        . = ALIGN(0x1000);
     } :data
 
     .bss : ALIGN(0x1000) {
         *(.bss .bss.*)
         *(COMMON)
-        BYTE(0) /* Boş kalmasın */
-        . = ALIGN(0x1000);
     } :data
 
     /DISCARD/ : {

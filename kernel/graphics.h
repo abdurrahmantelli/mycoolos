@@ -20,6 +20,7 @@ void graphics_put_pixel(int x, int y, uint32_t color);
 void graphics_draw_rect(int x, int y, int w, int h, uint32_t color);
 void graphics_put_char(int x, int y, char c, uint32_t color);
 void graphics_put_string(int x, int y, const char *str, uint32_t color);
+void graphics_draw_cursor(int x, int y);
 void graphics_swap_buffers(void);
 
 #endif
