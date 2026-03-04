@@ -2,11 +2,12 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include "limine.h"
+#include "graphics.h"
 
 // Donanım Tanımları
 void init_gdt(void);
 void init_idt(void);
-extern volatile uint8_t keyboard_event; // idt.c'deki değişken
+extern volatile uint8_t keyboard_event;
 
 // Limine V10+ standardı
 __attribute__((used, section(".limine_requests")))
@@ -30,36 +31,43 @@ static void hcf(void) {
     }
 }
 
-// Ekranı belirli bir renge boyayan yardımcı fonksiyon
-void fill_screen(struct limine_framebuffer *fb, uint32_t color) {
-    volatile uint32_t *fb_ptr = fb->address;
-    for (size_t y = 0; y < fb->height; y++) {
-        for (size_t x = 0; x < fb->width; x++) {
-            fb_ptr[y * (fb->pitch / 4) + x] = color;
-        }
-    }
-}
-
 // OS Ana Giriş Noktası
 void kmain(void) {
-    // Protokol ve Framebuffer kontrolü
     if (LIMINE_BASE_REVISION_SUPPORTED(limine_base_revision) == false) hcf();
     if (framebuffer_request.response == NULL || framebuffer_request.response->framebuffer_count < 1) hcf();
 
     struct limine_framebuffer *fb = framebuffer_request.response->framebuffers[0];
 
-    // ** FAZ 1 Tamamlanıyor **
-    init_gdt();  // Bellek segmentasyonu
-    init_idt();  // Kesme tablosu (Klavye vb.)
+    // Donanım Başlatma
+    init_gdt();
+    init_idt();
 
-    fill_screen(fb, 0x0000FF); // Başlangıçta Mavi ekran (Sistem hazır)
+    // Grafik Motoru Başlatma (Faz 2)
+    graphics_init(fb);
 
-    // Sonsuz döngü: Klavye olaylarını dinle (Kesme tabanlı)
+    // Ana Döngü
     while(1) {
+        // 1. Ekranı Siyah ile temizle
+        graphics_clear(COLOR_BLACK);
+
+        // 2. Bir "Görev Çubuğu" simülasyonu çiz (Mavi)
+        graphics_draw_rect(0, 0, fb->width, 40, COLOR_BLUE);
+        graphics_put_string(10, 15, "MyCoolOS v0.1 - Kernel Ready", COLOR_WHITE);
+
+        // 3. Klavye durumuna göre bir kare çiz
         if (keyboard_event) {
-            fill_screen(fb, 0x00FF00); // Tuşa basıldığında YEŞİL yap (Donanım yanıt verdi!)
-            keyboard_event = 0;
+            graphics_draw_rect(100, 100, 50, 50, COLOR_GREEN); // Tuşa basılınca YEŞİL kare
+            graphics_put_string(160, 115, "Keyboard: Event Detected!", COLOR_GREEN);
+        } else {
+            graphics_draw_rect(100, 100, 50, 50, COLOR_RED);   // Yoksa KIRMIZI kare
+            graphics_put_string(160, 115, "Keyboard: Waiting...", COLOR_WHITE);
         }
+
+        // 4. Hazırlanan arka sayfayı ekrana yansıt (Swap)
+        graphics_swap_buffers();
+
+        // Fazla CPU tüketmemek için kısa bir hlt (İleride timer ile düzenlenecek)
+        __asm__ volatile ("hlt");
     }
 
     hcf();

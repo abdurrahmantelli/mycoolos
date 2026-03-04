@@ -24,31 +24,37 @@ volatile uint8_t keyboard_event = 0;
 extern struct limine_framebuffer_request framebuffer_request;
 
 void idt_set_gate(uint8_t num, uint64_t base, uint16_t sel, uint8_t flags);
-void fill_screen(struct limine_framebuffer *fb, uint32_t color);
+// Grafik motorundan ekran temizleme fonksiyonu
+void graphics_clear(uint32_t color);
+void graphics_swap_buffers(void);
 
 // --- HATA YAKALAYICILAR (IMZALARI DÜZELTİLDİ) ---
 
 __attribute__((interrupt))
 void general_exception_handler(void* frame) {
-    if (framebuffer_request.response) fill_screen(framebuffer_request.response->framebuffers[0], 0xFF0000); // KIRMIZI
+    graphics_clear(0xFF0000); // KIRMIZI
+    graphics_swap_buffers();
     for(;;);
 }
 
 __attribute__((interrupt))
 void double_fault_handler(void* frame, unsigned long error_code) {
-    if (framebuffer_request.response) fill_screen(framebuffer_request.response->framebuffers[0], 0x000000); // SİYAH: Double Fault
+    graphics_clear(0x000000); // SİYAH: Double Fault
+    graphics_swap_buffers();
     for(;;);
 }
 
 __attribute__((interrupt))
 void gpf_handler(void* frame, unsigned long error_code) {
-    if (framebuffer_request.response) fill_screen(framebuffer_request.response->framebuffers[0], 0x800080); // MOR: GPF
+    graphics_clear(0x800080); // MOR: GPF
+    graphics_swap_buffers();
     for(;;);
 }
 
 __attribute__((interrupt))
 void page_fault_handler(void* frame, unsigned long error_code) {
-    if (framebuffer_request.response) fill_screen(framebuffer_request.response->framebuffers[0], 0xFFA500); // TURUNCU: Page Fault
+    graphics_clear(0xFFA500); // TURUNCU: Page Fault
+    graphics_swap_buffers();
     for(;;);
 }
 
