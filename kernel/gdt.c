@@ -14,7 +14,7 @@ struct gdt_ptr {
     uint64_t base;
 } __attribute__((packed));
 
-struct gdt_entry gdt[5];
+struct gdt_entry gdt[5] __attribute__((aligned(16)));
 struct gdt_ptr gdt_p;
 
 void gdt_set_gate(int num, uint32_t base, uint32_t limit, uint8_t access, uint8_t gran) {
@@ -27,14 +27,27 @@ void gdt_set_gate(int num, uint32_t base, uint32_t limit, uint8_t access, uint8_
     gdt[num].access = access;
 }
 
-// x86_64 için basitleştirilmiş GDT (Limine zaten bir GDT kurar ama kendimizinkini kurmak kontrol sağlar)
 void init_gdt() {
     gdt_p.limit = (sizeof(struct gdt_entry) * 5) - 1;
     gdt_p.base = (uint64_t)&gdt;
 
     gdt_set_gate(0, 0, 0, 0, 0);                // Null segment
-    gdt_set_gate(1, 0, 0xFFFFFFFF, 0x9A, 0xAF); // Code segment
-    gdt_set_gate(2, 0, 0xFFFFFFFF, 0x92, 0xCF); // Data segment
+    gdt_set_gate(1, 0, 0xFFFFFFFF, 0x9A, 0xAF); // Kernel Code (Selector 0x08)
+    gdt_set_gate(2, 0, 0xFFFFFFFF, 0x92, 0xCF); // Kernel Data (Selector 0x10)
 
-    __asm__ volatile("lgdt %0" : : "m"(gdt_p));
+    __asm__ volatile(
+        "lgdt %0\n\t"
+        "push $0x08\n\t"        // Code segment
+        "lea 1f(%%rip), %%rax\n\t"
+        "push %%rax\n\t"
+        "lretq\n\t"             // Far return to reload CS
+        "1:\n\t"
+        "mov $0x10, %%ax\n\t"   // Data segment
+        "mov %%ax, %%ds\n\t"
+        "mov %%ax, %%es\n\t"
+        "mov %%ax, %%fs\n\t"
+        "mov %%ax, %%gs\n\t"
+        "mov %%ax, %%ss\n\t"
+        : : "m"(gdt_p) : "rax", "memory"
+    );
 }

@@ -4,12 +4,12 @@
 CC = gcc
 LD = ld
 
-CFLAGS = -Ikernel -ffreestanding -fno-stack-protector -fno-pic -fno-pie -m64 -march=x86-64 -mno-red-zone -mcmodel=kernel
+CFLAGS = -Ikernel -ffreestanding -fno-stack-protector -fno-pic -fno-pie -m64 -march=x86-64 -mno-red-zone -mcmodel=kernel -mgeneral-regs-only
 LDFLAGS = -static -nostdlib -no-pie -z max-page-size=0x1000 -Tkernel/linker.ld
 
 # 1. Kernel Derleme
 # Tüm C dosyalarını bulup derliyoruz
-SRCS = kernel/kernel.c kernel/gdt.c
+SRCS = kernel/kernel.c kernel/gdt.c kernel/idt.c kernel/keyboard.c
 OBJS = $(SRCS:.c=.o)
 
 kernel: $(OBJS)

@@ -3,16 +3,17 @@
 #include <stdbool.h>
 #include "limine.h"
 
-// GDT ve Klavye tanımları (Dışarıdan gelecek)
+// Donanım Tanımları
 void init_gdt(void);
-// void init_keyboard(void); // Şimdilik basitleştirelim
+void init_idt(void);
+extern volatile uint8_t keyboard_event; // idt.c'deki değişken
 
-// Limine V10+ standardı (Dizi olarak tanımlanır)
+// Limine V10+ standardı
 __attribute__((used, section(".limine_requests")))
 static volatile uint64_t limine_base_revision[] = LIMINE_BASE_REVISION(0);
 
 __attribute__((used, section(".limine_requests")))
-static volatile struct limine_framebuffer_request framebuffer_request = {
+volatile struct limine_framebuffer_request framebuffer_request = {
     .id = LIMINE_FRAMEBUFFER_REQUEST_ID,
     .revision = 0
 };
@@ -29,28 +30,35 @@ static void hcf(void) {
     }
 }
 
-// OS Ana Giriş Noktası
-void kmain(void) {
-    // Protokol kontrolü
-    if (LIMINE_BASE_REVISION_SUPPORTED(limine_base_revision) == false) {
-        hcf();
-    }
-
-    // Framebuffer kontrolü
-    if (framebuffer_request.response == NULL || framebuffer_request.response->framebuffer_count < 1) {
-        hcf();
-    }
-
-    // GDT Başlatma (Segmentasyon ayarlarını yapıyoruz)
-    init_gdt();
-
-    struct limine_framebuffer *fb = framebuffer_request.response->framebuffers[0];
+// Ekranı belirli bir renge boyayan yardımcı fonksiyon
+void fill_screen(struct limine_framebuffer *fb, uint32_t color) {
     volatile uint32_t *fb_ptr = fb->address;
-
-    // TÜM EKRANI HOT PINK YAPALIM! (İşte GUI Çalışıyor!)
     for (size_t y = 0; y < fb->height; y++) {
         for (size_t x = 0; x < fb->width; x++) {
-            fb_ptr[y * (fb->pitch / 4) + x] = 0xFF69B4;
+            fb_ptr[y * (fb->pitch / 4) + x] = color;
+        }
+    }
+}
+
+// OS Ana Giriş Noktası
+void kmain(void) {
+    // Protokol ve Framebuffer kontrolü
+    if (LIMINE_BASE_REVISION_SUPPORTED(limine_base_revision) == false) hcf();
+    if (framebuffer_request.response == NULL || framebuffer_request.response->framebuffer_count < 1) hcf();
+
+    struct limine_framebuffer *fb = framebuffer_request.response->framebuffers[0];
+
+    // ** FAZ 1 Tamamlanıyor **
+    init_gdt();  // Bellek segmentasyonu
+    init_idt();  // Kesme tablosu (Klavye vb.)
+
+    fill_screen(fb, 0x0000FF); // Başlangıçta Mavi ekran (Sistem hazır)
+
+    // Sonsuz döngü: Klavye olaylarını dinle (Kesme tabanlı)
+    while(1) {
+        if (keyboard_event) {
+            fill_screen(fb, 0x00FF00); // Tuşa basıldığında YEŞİL yap (Donanım yanıt verdi!)
+            keyboard_event = 0;
         }
     }
 
