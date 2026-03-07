@@ -22,6 +22,7 @@ struct idt_ptr idt_p;
 
 volatile uint8_t keyboard_event = 0;
 extern struct limine_framebuffer_request framebuffer_request;
+extern void timer_isr(void);
 
 void idt_set_gate(uint8_t num, uint64_t base, uint16_t sel, uint8_t flags);
 // Grafik motorundan ekran temizleme fonksiyonu
@@ -58,12 +59,11 @@ void page_fault_handler(void* frame, unsigned long error_code) {
     for(;;);
 }
 
+extern void keyboard_handler(void);
+
 __attribute__((interrupt))
 void keyboard_isr(void* frame) {
-    uint8_t scancode = inb(0x60);
-    if (scancode < 128) { // Tuş baskısı
-        keyboard_event = 1;
-    }
+    keyboard_handler();
     outb(0x20, 0x20); // Master EOI
 }
 
@@ -87,6 +87,15 @@ void mouse_isr(void* frame) {
     outb(0xA0, 0x20); // Slave EOI (IRQ12 slave üzerindedir!)
 }
 
+extern void ata_irq_handler(void);
+
+__attribute__((interrupt))
+void ata_isr(void* frame) {
+    ata_irq_handler();
+    outb(0x20, 0x20); // Master EOI
+    outb(0xA0, 0x20); // Slave EOI 
+}
+
 void pic_remap() {
     outb(0x20, 0x11);
     outb(0xA0, 0x11);
@@ -97,12 +106,11 @@ void pic_remap() {
     outb(0x21, 0x01);
     outb(0xA1, 0x01);
     
-    // Maskeler: Klavye (IRQ1) ve Fare (IRQ12) açık olsun
-    // Maskeler: Klavye (IRQ1), Slave Cascade (IRQ2) ve Fare (IRQ12) açık olsun
-    // Master: ~(0x02 | 0x04) = 0xF9
-    // Slave: ~0x10 = 0xEF (IRQ12 slave'in 4. pinidir)
-    outb(0x21, 0xF9); 
-    outb(0xA1, 0xEF);
+    // Maskeler: Klavye (IRQ1), Timer (IRQ0), Fare (IRQ12) ve ATA PIO (IRQ14) açık olsun
+    // Master: ~(0x01 | 0x02 | 0x04) = 0xF8
+    // Slave: ~(0x10 | 0x40) = ~0x50 = 0xAF (IRQ12 ve IRQ14)
+    outb(0x21, 0xF8); 
+    outb(0xA1, 0xAF);
 }
 
 void init_idt() {
@@ -120,10 +128,14 @@ void init_idt() {
     idt_set_gate(14, (uint64_t)page_fault_handler, 0x08, 0x8E);
     
     pic_remap();
+    // Timer IRQ0 -> IDT 32
+    idt_set_gate(32, (uint64_t)timer_isr, 0x08, 0x8E);
     // Klavye IRQ1 -> IDT 33
     idt_set_gate(33, (uint64_t)keyboard_isr, 0x08, 0x8E);
     // Fare IRQ12 -> IDT 44
     idt_set_gate(44, (uint64_t)mouse_isr, 0x08, 0x8E);
+    // ATA Diski IRQ14 -> IDT 46
+    idt_set_gate(46, (uint64_t)ata_isr, 0x08, 0x8E);
 
     __asm__ volatile("lidt %0" : : "m"(idt_p));
     __asm__ volatile("sti");

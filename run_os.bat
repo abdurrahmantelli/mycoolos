@@ -12,4 +12,4 @@ REM -hda (Hard Disk) olarak baslatmak Limine icin daha stabildir.
 REM -serial stdio sayesinde kernel loglarini bu ekranda gorebilecegiz.
 REM -device usb-tablet eklemek laptop/touchpad kullanıcıları için fareyi senkronize eder.
 REM -usb parametresi USB kontrolcüsünü aktif eder.
-%QEMU% -hda MyCoolOS.iso -m 256M -serial stdio -d guest_errors,cpu_reset -usb -device usb-tablet
+%QEMU% -m 512M -drive file=MyCoolOS.iso,format=raw,media=disk,index=0 -drive file=fat32.img,format=raw,media=disk,index=1 -serial stdio -d guest_errors -usb -device usb-tablet

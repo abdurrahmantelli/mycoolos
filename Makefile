@@ -9,7 +9,7 @@ LDFLAGS = -static -nostdlib -no-pie -z max-page-size=0x1000 -Tkernel/linker.ld
 
 # 1. Kernel Derleme
 # Tüm C dosyalarını bulup derliyoruz
-SRCS = kernel/kernel.c kernel/gdt.c kernel/idt.c kernel/keyboard.c kernel/graphics.c kernel/window.c kernel/mouse.c
+SRCS = kernel/kernel.c kernel/gdt.c kernel/idt.c kernel/keyboard.c kernel/graphics.c kernel/window.c kernel/mouse.c kernel/pmm.c kernel/thread.c kernel/ata.c kernel/fat32.c kernel/shell.c kernel/string.c
 OBJS = $(SRCS:.c=.o)
 
 kernel: $(OBJS)
@@ -21,7 +21,15 @@ kernel: $(OBJS)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # 2. ISO Oluşturma (Garantili Mod)
-iso: kernel
+fat32:
+	@echo "FAT32 Ikinci Disk Olusturuluyor..."
+	dd if=/dev/zero of=fat32.img bs=1M count=32
+	mkfs.fat -F 32 fat32.img
+	echo "Merhaba, ben FAT32 Dosya Sistemindeki TEST.TXT icerigiyim! MyCoolOS calisiyor :)" > test.txt
+	mcopy -i fat32.img test.txt ::/TEST.TXT
+	rm test.txt
+
+iso: kernel fat32
 	@echo "ISO oluşturuluyor (Basit ve Garantili Mod)..."
 	rm -rf iso_root
 	mkdir -p iso_root
@@ -53,4 +61,4 @@ iso: kernel
 	@echo "Bitti: MyCoolOS.iso hazır!"
 
 clean:
-	rm -rf $(OBJS) kernel.elf iso_root MyCoolOS.iso limine
+	rm -rf $(OBJS) kernel.elf iso_root MyCoolOS.iso limine fat32.img
